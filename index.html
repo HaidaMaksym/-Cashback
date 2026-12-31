@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="Мої гроші">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="badge-180.png">
+<link rel="icon" href="badge-192.png">
 <meta name="claude:search" content="Трекер заробітку й витрат українською для телефона, планшета й комп’ютера. Показує, скільки ще можна витратити цього місяця і на день, графік темпу витрат, найближчі платежі, ліміти й останні записи. Витрату, заробіток або відкладання додаєш однією кнопкою «+». Є календар і теплова карта, пошук, порівняння місяців, рух грошей, рахунки, власні категорії з емодзі, бюджети на події, ціль заощаджень і резервна копія. Спокійний вигляд, світла молочна й темна синя теми. Валюти CZK, USD, EUR і UAH.">
 <style>
 :root{color-scheme:light;--bg:#f6f3ee;--card:#fffdf9;--ink:#1f1d1a;--mute:#6b655e;--in:#2f7a4c;--out:#bf3a2e;--warn:#946000;--blue:#2b62d3;--btn:#2b62d3;--line:#e9e3d9;--fill:#eee9e0;--xp:#bf3a2e;--ex1:#f7ddd7;--ex2:#edb5ab;--ex3:#dc8176;--ex4:#b5372b;--in1:#dcebdd;--in2:#afd3b6;--in3:#74b084;--in4:#2f7a4c;--l4:#fff;--k0:#5279ba;--k1:#c0713a;--k2:#3f8c7c;--k3:#a57f2c;--k4:#bb6687;--k5:#578c58;--k6:#7a69b8;--k7:#bd6058;--k8:#8d6c53;--k9:#468a9f;--k10:#5f6da8;--k11:#7b7f35;--k12:#9c63a7;--k13:#7d7972;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -739,7 +739,7 @@ async function apDo(k,b){
  }
  if(k=='test'){const n=S.apd.length;say('Перевіряю…');await pull();return say(apErr||(S.apd.length>n?'Є нові оплати, вони вже на головній.':'Зв’язок є, нових оплат немає.'))}
  if(k!='link')return;
- const key=$('apkey').value.trim();
+ const key=$('apkey').value.trim().replace(/^Bearer\s+/i,'');
  if(!key)return bad('Встав ключ із GitHub.');
  b.disabled=true;$('hint').className='';$('hint').textContent='Під’єдную…';
  let e='';

@@ -1,5 +1,5 @@
 // Спершу свіжа версія з мережі; якщо інтернету немає або він повільний - збережена. Записи тут не зберігаються
-const NAME='moi-hroshi-1',FILES=['./','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const NAME='moi-hroshi-2',FILES=['./','manifest.webmanifest','badge-180.png','badge-192.png','badge-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('moi-hroshi-')&&n!=NAME).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
