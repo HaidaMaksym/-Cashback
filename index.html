@@ -331,7 +331,7 @@ dialog.full>div>.act{grid-column:1/-1;grid-row:6}
 <dialog id="sheet" aria-labelledby="st"><div id="sb"></div></dialog>
 <script>
 const KEY='moi-hroshi-v1';
-let S={rec:[],cur:'CZK',goal:10000,end:'2027-12-31',pct:0,rate:{CZK:1,USD:21,EUR:24.3,UAH:0.5}};
+let S={rec:[],cur:'CZK',goal:0,end:'',pct:0,rate:{CZK:1,USD:21,EUR:24.3,UAH:0.5}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 // Фон: 'light', 'dark' або порожньо - як у телефоні
 const paint=()=>{const r=document.documentElement;if(S.theme=='light'||S.theme=='dark')r.dataset.bg=S.theme;else delete r.dataset.bg;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()};
@@ -380,13 +380,19 @@ const ACCI={card:['Картка','M3 6h18v12H3zM3 10h18M7 15h3'],cash:['Готі
 /* Поля, додані пізніше: ліміти {категорія:{a,c}}, платежі [{id,name,a,c,cat,day,from}], рахунки [{id,name,ic,start,c}],
    last - рахунок, вибраний минулого разу, категорії витрат [{n:назва,i:іконка,c:номер кольору,h:прихована}], події [{id,name,a,c,from,to}],
    бюджет на місяць mb [{from:'2026-12',a,c}]: діє з місяця from, доки не задано новий (a:0 - прибрано),
-   hide - суми сховано, won - сума цілі, яку вже святкували, e в категорії - емодзі замість іконки. Записи без acc належать першому рахунку, тобто «Основному» */
+   hide - суми сховано, v2 - приклади прибрано, goal:0 - цілі немає, won - сума цілі, яку вже святкували, e в категорії - емодзі замість іконки. Записи без acc належать першому рахунку, тобто «Основному» */
 function migrate(o){
- o.jobs=o.jobs||['Wolt','Foodora'];o.lim=o.lim||{};o.pay=o.pay||[];o.ev=o.ev||[];o.mb=o.mb||[];o.shops=o.shops||{};o.apd=o.apd||[];o.apq=o.apq||[];o.last=o.last||{};
+ o.jobs=o.jobs||[];o.lim=o.lim||{};o.pay=o.pay||[];o.ev=o.ev||[];o.mb=o.mb||[];o.shops=o.shops||{};o.apd=o.apd||[];o.apq=o.apq||[];o.last=o.last||{};
  if(!o.acc?.length)o.acc=[{id:'main',name:'Основний',ic:'card',start:0,c:'CZK'}];
  if(!o.cats?.length)o.cats=[...USUAL,...CATS.filter(n=>!USUAL.includes(n))].map(n=>({n,i:n,c:KOL[n]}));
  // категорія, якої немає в списку, але яка є в записах, не повинна зникнути
  new Set([...o.rec.filter(r=>r.t=='ex').map(r=>r.name),...o.pay.map(x=>x.cat),...Object.keys(o.lim)]).forEach(n=>{if(!o.cats.some(c=>c.n==n))o.cats.push({n,i:ICONS[n]?n:'Інше',c:KOL[n]??o.cats.length%KN})});
+ // Раніше додаток починався з прикладів: дві роботи й ціль 10 000. Один раз прибираємо їх, якщо ними не користувалися
+ if(!o.v2){
+  o.jobs=o.jobs.filter(n=>n!='Wolt'&&n!='Foodora');
+  if(o.goal==10000&&o.end=='2027-12-31'&&!o.gname&&!o.pct&&!o.rec.some(r=>r.sv>0)){o.goal=0;o.end=''}
+  o.v2=1;
+ }
  o.rec.forEach(r=>{if(r.t=='in'&&!o.jobs.includes(r.name))o.jobs.push(r.name)});
  return o;
 }
@@ -1045,7 +1051,9 @@ function goalHistory(){
  }).join('');
 }
 function goal(){
- const s=saved(),left=Math.max(0,S.goal-s),n=Math.ceil((new Date(S.end)-new Date(today()))/864e5);
+ const s=saved();
+ if(!S.goal)return `${top_('<h1>Ціль</h1>')}`+(s>0?`<div class="duo"><div><section class="hero"><small>Відкладено за весь час</small><div class="big" data-n="${s}">${usdM(s)}</div></section><button class="act" data-form="goal">Створити ціль</button></div><div><h2>Історія по місяцях</h2>${goalHistory()}</div></div>`:none('Тут буде твоя ціль: сума, до якої хочеш дійти.',addB('Створити ціль','goal')));
+ const left=Math.max(0,S.goal-s),n=Math.ceil((new Date(S.end)-new Date(today()))/864e5);
  return `${top_('<h1>Ціль</h1>',true)}<div class="duo"><div><section class="hero"><div class="row"><b style="overflow-wrap:anywhere">${esc(S.gname||'Моя ціль')}</b><small style="flex:none">до ${dname(S.end)}</small></div>
  <div class="big" style="margin-top:12px" data-n="${s}">${usdM(s)}</div><small>відкладено з ${usd(S.goal)}</small>
  <div class="bar"><i style="width:${Math.min(100,s/S.goal*100||0)}%"></i></div>
@@ -1138,7 +1146,7 @@ function openForm(t,i=null,pre,date){
  asked_=0;
  form=t;editing=i;
  const r=i==null?{}:S.rec[i],e=i!=null,save_='<p id="hint" role="status"></p><button class="act" style="margin:0" data-do="add">Зберегти</button>';
- if(t=='goal')return open_('Редагувати ціль',field('gname','Назва','text',S.gname||'Моя ціль')+field('goal','Сума, USD','number',S.goal)+field('end','Дедлайн','date',S.end)+field('pct','Відкладати з кожного заробітку, %','number',S.pct)+'<p style="margin-top:-4px">Відсоток діє лише для нових записів заробітку. 0 вимикає його.</p>'+save_);
+ if(t=='goal')return open_(S.goal?'Редагувати ціль':'Нова ціль',field('gname','Назва','text',S.gname||'')+field('goal','Сума, USD','number',S.goal||'')+field('end','Дедлайн','date',S.end)+field('pct','Відкладати з кожного заробітку, %','number',S.pct)+'<p style="margin-top:-4px">Відсоток діє лише для нових записів заробітку. 0 вимикає його.</p>'+save_+(S.goal?'<button class="link" style="width:100%" data-do="nogoal">Прибрати ціль</button>':''));
  if(t=='ex'||t=='in'||t=='sv')return openEntry(r,pre,date);
  if(t=='ev'){
   const q=e?S.ev[i]:{from:today(),to:''};
@@ -1169,10 +1177,11 @@ function openForm(t,i=null,pre,date){
   const q=e?S.pay[i]:{};
   return open_(e?'Редагувати платіж':'Новий платіж',field('name','Назва','text',q.name||'')+field('a','Сума','number',q.a??'')+select('c','Валюта',curs(),q.c||'CZK')+select('cat','Категорія',catVis(q.cat),q.cat||'Житло')+field('pday','День місяця (1–31)','number',q.day||'')+'<p style="margin-top:-4px">Якщо в місяці немає такого числа, береться останній день.</p>'+save_);
  }
- if(t=='job')return open_('Нова робота',field('name','Назва роботи','text')+save_);
+ if(t=='job')return open_('Нова робота',field('name','Назва роботи або джерела доходу','text')+save_);
 }
 /* Новий запис: набираєш суму, натискаєш категорію або роботу - збережено */
 const TILE={'ФОП / соцвнески':'ФОП','Медстрахування':'Страховка','Ігри та донати':'Ігри'};
+let keep=null; // що було набрано, коли з екрана «+» пішли додавати роботу
 let digits='',auto=true; // auto: натискання плитки одразу зберігає запис
 const KIND=[['ex','Витрата','Редагувати витрату'],['in','Заробіток','Редагувати заробіток'],['sv','Відкласти','Редагувати відкладене']];
 const curOf=k=>k=='sv'?'USD':'CZK';
@@ -1189,7 +1198,7 @@ function topCats(cur){
 function tiles(all){
  if(form=='sv')return;
  const inc=form=='in',cur=auto?'':nameBox().value,vis=inc?S.jobs:catVis(cur),l=all?vis:topCats(cur);
- $('picks').innerHTML=l.map(n=>`<button data-pick="${esc(n)}" aria-label="${esc(n)}" ${auto?'':`aria-pressed="${n==cur}"`} style="--kc:${inc?'var(--in)':catCol(n)}">${inc?svg(jobIcon(n)):catPic(n)}<span class="cut">${esc(TILE[n]||n)}</span></button>`).join('')+(inc&&!l.length?`<button data-form="job">${svg('M12 5v14M5 12h14')}<span class="cut">Робота</span></button>`:'')+(l.length==vis.length&&!all?'':`<button data-do="${all?'fewcats':'allcats'}">${svg(all?'M6 15l6-6 6 6':'M6 12h.01M12 12h.01M18 12h.01')}${all?'Згорнути':'Усі'}</button>`);
+ $('picks').innerHTML=l.map(n=>`<button data-pick="${esc(n)}" aria-label="${esc(n)}" ${auto?'':`aria-pressed="${n==cur}"`} style="--kc:${inc?'var(--in)':catCol(n)}">${inc?svg(jobIcon(n)):catPic(n)}<span class="cut">${esc(TILE[n]||n)}</span></button>`).join('')+(inc&&S.jobs.length<8?`<button data-form="job" aria-label="Додати роботу">${svg('M12 5v14M5 12h14')}<span class="cut">${l.length?'Додати':'Робота'}</span></button>`:'')+(l.length==vis.length&&!all?'':`<button data-do="${all?'fewcats':'allcats'}">${svg(all?'M6 15l6-6 6 6':'M6 12h.01M12 12h.01M18 12h.01')}${all?'Згорнути':'Усі'}</button>`);
  $('keys').hidden=all;
 }
 function openEntry(r,pre='',date=''){
@@ -1248,7 +1257,7 @@ function amount(){
  $('amt').textContent=t;$('amt').style.fontSize=t.length>9?'2.4rem':t.length>6?'3.3rem':'4.6rem';
  $('dtext').textContent=dday($('date').value||today());
  const goes=S.pct&&editing==null?`На ціль піде ${S.pct} %. `:'';
- $('hint').className='';$('hint').textContent=form=='ex'?auto?'Натисни категорію, і витрата збережеться':'Категорія':form=='in'?goes+(auto?'Натисни роботу, щоб зберегти':'Робота'):saved()<S.goal?`До цілі лишилось ${usd(S.goal-saved())}`:'Ціль уже досягнуто';
+ $('hint').className='';$('hint').textContent=form=='ex'?auto?'Натисни категорію, і витрата збережеться':'Категорія':form=='in'?goes+(!S.jobs.length?'Додай роботу, з якої цей заробіток':auto?'Натисни роботу, щоб зберегти':'Робота'):!S.goal?'Цілі ще немає, сума просто відкладеться':saved()<S.goal?`До цілі лишилось ${usd(S.goal-saved())}`:'Ціль уже досягнуто';
  if($('avg')){const h=num('h'),a=+$('a').value;$('avg').textContent=h>0&&a?fmt(a/h,$('c').value)+'/год':''}
 }
 function press(k){
@@ -1350,9 +1359,9 @@ function unpack(text){
  const bad=d.rec.findIndex(r=>!(obj(r)&&['in','ex','sv','tr'].includes(r.t)&&pos(r.a)&&cur(r.c)&&date(r.date)&&(r.t=='tr'?str(r.acc)&&str(r.to)&&r.acc!=r.to:r.t=='sv'||str(r.name))&&opt(r.acc,str)&&opt(r.ev,str)&&opt(r.h,num)&&opt(r.sv,num)&&opt(r.note,str)&&opt(r.pid,str)&&opt(r.pm,mon)));
  if(bad>=0)return `Копія пошкоджена: помилка в записі №${bad+1}.`;
  const ids=new Set((Array.isArray(d.pay)?d.pay:[]).map(p=>p?.id));
- const ok=opt(d.jobs,j=>Array.isArray(j)&&j.every(str))&&opt(d.rate,r=>obj(r)&&['CZK','USD','EUR','UAH'].every(c=>pos(r[c])))&&opt(d.cur,cur)&&opt(d.goal,pos)&&opt(d.end,date)&&opt(d.pct,n=>num(n)&&n>=0&&n<=100)&&opt(d.gname,str)&&opt(d.bk,date)&&opt(d.heat,str)&&opt(d.theme,str)&&opt(d.last,obj)&&opt(d.acc,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&num(x.start)&&cur(x.c)&&opt(x.ic,str)))&&opt(d.ev,l=>Array.isArray(l)&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&pos(x.a)&&cur(x.c)&&date(x.from)&&date(x.to)&&x.from<=x.to))&&opt(d.cats,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.n)).size==l.length&&l.every(x=>obj(x)&&str(x.n)&&x.n&&opt(x.i,str)&&Number.isInteger(x.c)&&x.c>=0&&x.c<KN&&opt(x.e,e=>str(e)&&e.length<21)))&&opt(d.mb,l=>Array.isArray(l)&&l.every(x=>obj(x)&&mon(x.from)&&num(x.a)&&x.a>=0&&cur(x.c)))&&opt(d.hide,x=>typeof x=='boolean')&&opt(d.won,num)&&opt(d.shops,x=>obj(x)&&Object.values(x).every(str))&&opt(d.apd,l=>Array.isArray(l)&&l.every(num))&&opt(d.apq,l=>Array.isArray(l)&&l.every(x=>obj(x)&&num(x.id)&&date(x.date)&&str(x.shop)&&str(x.raw)))&&d.rec.every(r=>opt(r.shop,str))&&d.rec.every(r=>r.t!='tr'||[r.acc,r.to].every(id=>d.acc?.some(x=>x.id==id)))&&opt(d.sumOff,mon)&&opt(d.lim,l=>obj(l)&&Object.values(l).every(x=>obj(x)&&pos(x.a)&&cur(x.c)))&&opt(d.pay,l=>Array.isArray(l)&&ids.size==l.length&&l.every(p=>obj(p)&&str(p.id)&&str(p.name)&&pos(p.a)&&cur(p.c)&&str(p.cat)&&Number.isInteger(p.day)&&p.day>0&&p.day<32&&mon(p.from)));
+ const ok=opt(d.jobs,j=>Array.isArray(j)&&j.every(str))&&opt(d.rate,r=>obj(r)&&['CZK','USD','EUR','UAH'].every(c=>pos(r[c])))&&opt(d.cur,cur)&&opt(d.goal,n=>num(n)&&n>=0)&&opt(d.end,x=>x===''||date(x))&&opt(d.pct,n=>num(n)&&n>=0&&n<=100)&&opt(d.gname,str)&&opt(d.bk,date)&&opt(d.heat,str)&&opt(d.theme,str)&&opt(d.last,obj)&&opt(d.acc,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&num(x.start)&&cur(x.c)&&opt(x.ic,str)))&&opt(d.ev,l=>Array.isArray(l)&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&pos(x.a)&&cur(x.c)&&date(x.from)&&date(x.to)&&x.from<=x.to))&&opt(d.cats,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.n)).size==l.length&&l.every(x=>obj(x)&&str(x.n)&&x.n&&opt(x.i,str)&&Number.isInteger(x.c)&&x.c>=0&&x.c<KN&&opt(x.e,e=>str(e)&&e.length<21)))&&opt(d.mb,l=>Array.isArray(l)&&l.every(x=>obj(x)&&mon(x.from)&&num(x.a)&&x.a>=0&&cur(x.c)))&&opt(d.hide,x=>typeof x=='boolean')&&opt(d.won,num)&&opt(d.shops,x=>obj(x)&&Object.values(x).every(str))&&opt(d.apd,l=>Array.isArray(l)&&l.every(num))&&opt(d.apq,l=>Array.isArray(l)&&l.every(x=>obj(x)&&num(x.id)&&date(x.date)&&str(x.shop)&&str(x.raw)))&&d.rec.every(r=>opt(r.shop,str))&&d.rec.every(r=>r.t!='tr'||[r.acc,r.to].every(id=>d.acc?.some(x=>x.id==id)))&&opt(d.sumOff,mon)&&opt(d.lim,l=>obj(l)&&Object.values(l).every(x=>obj(x)&&pos(x.a)&&cur(x.c)))&&opt(d.pay,l=>Array.isArray(l)&&ids.size==l.length&&l.every(p=>obj(p)&&str(p.id)&&str(p.name)&&pos(p.a)&&cur(p.c)&&str(p.cat)&&Number.isInteger(p.day)&&p.day>0&&p.day<32&&mon(p.from)));
  if(!ok)return 'Копія пошкоджена: налаштування, ліміти або платежі записані з помилкою.';
- const data={cur:'CZK',goal:10000,end:'2027-12-31',pct:0,...d,rate:d.rate?{CZK:1,USD:d.rate.USD,EUR:d.rate.EUR,UAH:d.rate.UAH}:S.rate};
+ const data={cur:'CZK',goal:0,end:'',pct:0,...d,rate:d.rate?{CZK:1,USD:d.rate.USD,EUR:d.rate.EUR,UAH:d.rate.UAH}:S.rate};
  migrate(data);
  return {data,made:date(made)?made:null};
 }
@@ -1380,9 +1389,11 @@ function add(){
   done();return cheer(was);
  }
  if(form=='job'){
-  const n=$('name').value.trim();
+  const n=$('name').value.trim().replace(/\s+/g,' ');
   if(!n||S.jobs.includes(n)){return bad(n?'Така робота вже є.':'Введи назву роботи.')}
-  S.jobs.push(n);return done();
+  S.jobs.push(n);
+  if(keep){const k=keep;keep=null;save();render();form='in';editing=null;openEntry({date:k.date,h:k.h,c:k.c},n);digits=k.a;return amount()}
+  return done();
  }
  if(form=='acc'){
   const n=$('name').value.trim(),st=num('start'),q={name:n,ic:$('pic').value,start:st,c:$('c').value};
@@ -1487,6 +1498,7 @@ document.addEventListener('click',ev=>{
  if(d.py){openMonths(py+ +d.py);const x=$(b.id);return (x.disabled?$('ypr'):x).focus({preventScroll:true})}
  if(d.ym){ym=d.ym;day=cmp=null;close_();return render()}
  if(d.do=='eye'){S.hide=!S.hide;save();drawn[0]=[tab,cj,cc,ce,ca,ym,S.cur,rev].join();return render()}
+ if(d.do=='nogoal'){return structural(()=>{S.goal=0;S.end='';S.gname='';S.pct=0},'Ціль прибрано')}
  if(d.do=='nomb'){setBudget(0,'CZK');save();close_();return render()}
  if(d.ik){$('ik').value=d.ik;$('pics').hidden=d.ik=='e';$('emos').hidden=d.ik!='e';return document.querySelectorAll('[data-ik]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
  if(d.em){$('emo').value=d.em;return document.querySelectorAll('[data-em]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
@@ -1526,7 +1538,7 @@ document.addEventListener('click',ev=>{
  if(d.pay)return openPay(+d.pay);
  if(d.delpay)return del(+d.delpay,'pay');
  if(d.ct){cc=d.ct;ccFrom=tab=='summary'?'summary':'analysis';tab='cat';render();return scrollTo(0,0)}
- if(d.form)return openForm(d.form,d.i==null?null:['pay','acc','cat','ev'].includes(d.form)?+d.i:d.i,d.pre,d.date);
+ if(d.form){keep=d.form=='job'&&$('amt')&&$('sheet').open?{a:digits,date:$('date').value,h:$('h')?.value.replace(',','.')||'',c:$('c').value}:null;return openForm(d.form,d.i==null?null:['pay','acc','cat','ev'].includes(d.form)?+d.i:d.i,d.pre,d.date)}
  if(d.rec)return openMenu(+d.rec);
  if(d.edit)return openForm(S.rec[+d.edit].t,+d.edit);
  if(d.del)return del(+d.del);
