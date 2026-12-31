@@ -382,7 +382,7 @@ const ACCI={card:['Картка','M3 6h18v12H3zM3 10h18M7 15h3'],cash:['Готі
    бюджет на місяць mb [{from:'2026-12',a,c}]: діє з місяця from, доки не задано новий (a:0 - прибрано),
    hide - суми сховано, v2 - приклади прибрано, goal:0 - цілі немає, won - сума цілі, яку вже святкували, e в категорії - емодзі замість іконки. Записи без acc належать першому рахунку, тобто «Основному» */
 function migrate(o){
- o.jobs=o.jobs||[];o.lim=o.lim||{};o.pay=o.pay||[];o.ev=o.ev||[];o.mb=o.mb||[];o.shops=o.shops||{};o.apd=o.apd||[];o.apq=o.apq||[];o.last=o.last||{};
+ o.jobs=o.jobs||[];o.lim=o.lim||{};o.pay=o.pay||[];o.ev=o.ev||[];o.mb=o.mb||[];o.shops=o.shops||{};o.apd=o.apd||[];o.apq=o.apq||[];o.fx=o.fx||{};o.last=o.last||{};
  if(!o.acc?.length)o.acc=[{id:'main',name:'Основний',ic:'card',start:0,c:'CZK'}];
  if(!o.cats?.length)o.cats=[...USUAL,...CATS.filter(n=>!USUAL.includes(n))].map(n=>({n,i:n,c:KOL[n]}));
  // категорія, якої немає в списку, але яка є в записах, не повинна зникнути
@@ -407,6 +407,9 @@ const catVis=cur=>S.cats.filter(c=>!c.h||c.n==cur).map(c=>c.n);
 const icon=(t,n)=>t=='ex'?`<span class="ic" style="color:${catCol(n)};background:var(--fill);background:color-mix(in srgb,${catCol(n)} 16%,transparent)">${catPic(n)}</span>`:`<span class="ic ${t}">${svg(t=='in'?jobIcon(n):'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z')}</span>`;
 
 const conv=(a,f,t)=>a*S.rate[f]/S.rate[t];
+// Сума запису у валюті перегляду: rt - скільки крон коштувала одиниця валюти, коли запис зроблено
+const cv=r=>r.c==S.cur?r.a:r.a*(r.rt||S.rate[r.c])/S.rate[S.cur];
+const stamp=(r,old)=>{if(r.c=='CZK')return r;if(old?.rt&&old.c==r.c)r.rt=old.rt;else if(!S.fx.off&&S.fx.d)r.rt=S.rate[r.c];return r};
 // Кожна сума проходить через nf: кнопка з оком (S.hide) ховає їх усі одразу
 const nf=(v,o)=>S.hide?'•••':v.toLocaleString('uk-UA',o);
 const fmt=(a,c=S.cur)=>nf(Math.round(a)||0)+' '+c;
@@ -415,7 +418,7 @@ const exact=(a,c)=>nf(a,{maximumFractionDigits:2})+' '+c;
 const cu=c=>`<span class="cu">&nbsp;${c}</span>`;
 const M=(a,c=S.cur)=>nf(Math.round(a)||0)+cu(c);
 const X=(a,c)=>nf(a,{maximumFractionDigits:2})+cu(c);
-const total=l=>l.reduce((s,r)=>s+conv(r.a,r.c,S.cur),0);
+const total=l=>l.reduce((s,r)=>s+cv(r),0);
 const sum=(t,from='',to='9999',n)=>total(S.rec.filter(r=>r.t==t&&r.date>=from&&r.date<=to&&(!n||r.name==n)));
 const inMonth=r=>r.date.slice(0,7)==ym;
 const mSum=(t,n)=>sum(t,ym+'-01',ym+'-31',n);
@@ -428,7 +431,7 @@ const accOf=r=>hasAcc(r.acc)?r.acc:S.acc[0].id;
 const accName=id=>S.acc.find(a=>a.id==id)?.name||'';
 const touches=(r,id)=>r.t!='sv'&&(accOf(r)==id||r.t=='tr'&&r.to==id);
 const accBal=a=>conv(a.start,a.c,S.cur)+S.rec.reduce((s,r)=>{
- const v=()=>conv(r.a,r.c,S.cur);
+ const v=()=>cv(r);
  if(r.t=='in')return accOf(r)==a.id?s+v():s;
  if(r.t=='ex')return accOf(r)==a.id?s-v():s;
  return r.t=='tr'?s-(accOf(r)==a.id?v():0)+(r.to==a.id?v():0):s;
@@ -518,7 +521,7 @@ const OKI='M5 13l4 4 10-10',WARNI='M12 8v5M12 16.5v.01M12 3l10 18H2z',UPI='M12 1
 function paceData(){
  const b=mbOf(ym),n=mlen(ym),l=S.rec.filter(r=>loose(r)&&inMonth(r)),now=ym==curYm(),last=l.reduce((m,r)=>Math.max(m,+r.date.slice(8)),0);
  const d=now?Math.max(+today().slice(8),last):ym<curYm()?n:last,v=Array(d+1).fill(0);
- l.forEach(r=>v[+r.date.slice(8)]+=conv(r.a,r.c,S.cur));
+ l.forEach(r=>v[+r.date.slice(8)]+=cv(r));
  for(let i=1;i<=d;i++)v[i]+=v[i-1];
  const B=b?conv(b.a,b.c,S.cur):0,X=v[d]||0,left=B-X,rest=now?n-(+today().slice(8))+1:0,plan=B*d/n;
  const over=X>B*(1+1e-9),st=over?['out',WARNI,now?'Перевищено':'Понад бюджет']:!now?['in',OKI,'У межах бюджету']:X<=plan+B*.02?['in',OKI,'У межах темпу']:['warn',UPI,X>plan+B*.2?'Вище темпу':'Трохи вище темпу'];
@@ -586,6 +589,45 @@ function budget(){
  <div class="group" style="margin-top:12px"><button class="item" data-form="mb" aria-haspopup="dialog"><span class="ic sv">${svg('M4 6h13v3M4 6v13h16V9H4M16 14h.01')}</span><span class="t">Бюджет на місяць<small>${mbOf(ym)?'без регулярних платежів':'ще не задано'}</small></span><b>${mbOf(ym)?M(conv(mbOf(ym).a,mbOf(ym).c,S.cur)):'<span style="color:var(--blue)">Задати</span>'}</b></button></div>
  <button class="act" data-form="ex">+ Витрата</button>${payments()}${limits()}${events()}</div><div><h2>Витрати</h2>${days(r=>r.t=='ex'&&inMonth(r),'ex',none('Тут з’являться витрати місяця, щойно додаси першу.'))}</div></div>`;
 }
+/* Курс валют: раз на день із мережі. Без інтернету діє останній відомий */
+const FXSRC=[['https://open.er-api.com/v6/latest/CZK',j=>j.result=='success'&&j.base_code=='CZK'?j.rates:null],
+ ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/czk.json',j=>Date.now()-new Date(j.date)<8*864e5?{USD:j.czk.usd,EUR:j.czk.eur,UAH:j.czk.uah}:null]];
+let fxBusy=false,fxTry=0;
+const fxLine=()=>S.fx.off?'Впиши, скільки крон коштує одиниця валюти.':S.fx.d?`Оновлено: ${dday(S.fx.d).toLowerCase()}. Далі раз на день, коли є інтернет.`:fxBusy?'Оновлюю…':'Ще не оновлено. Спробую, щойно буде інтернет.';
+function fxShow(){
+ if(!$('fxs'))return;
+ $('fxs').textContent=fxLine();
+ for(const c of ['USD','EUR','UAH']){$('r'+c).value=comma(S.rate[c]);$('r'+c).disabled=!S.fx.off}
+}
+// Приймаємо лише правдоподібний курс: зіпсована відповідь не повинна змінити суми
+function fxGood(x){
+ if(!x)return null;
+ const old=S.fx.d&&new Date(today())-new Date(S.fx.d)<60*864e5?1.4:3,q={};
+ for(const [c,n] of [['USD',3],['EUR',3],['UAH',4]]){
+  const v=+(1/x[c]).toFixed(n),k=v/S.rate[c];
+  if(!(v>0&&isFinite(v)&&k<old&&k>1/old))return null;
+  q[c]=v;
+ }
+ return q;
+}
+async function pullFx(force){
+ if(S.fx.off||fxBusy||document.hidden||S.fx.d==today()||!force&&Date.now()-fxTry<6e5)return;
+ if(removed)return setTimeout(pullFx,8000);
+ fxBusy=true;fxTry=Date.now();fxShow();let q=null;
+ for(const [u,f] of FXSRC){
+  try{const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout?.(1e4)});q=r.ok&&fxGood(f(await r.json()))}catch(e){}
+  if(q)break;
+ }
+ fxBusy=false;
+ if(q&&!S.fx.off){
+  const first=!S.fx.d&&S.rate.USD==21&&S.rate.EUR==24.3&&S.rate.UAH==.5;
+  // старі записи в іншій валюті фіксуємо за курсом, який діяв досі (а якщо він був лише прикладом - за справжнім)
+  S.rec.forEach(r=>{if(r.c!='CZK'&&!r.rt)r.rt=first?q[r.c]:S.rate[r.c]});
+  Object.assign(S.rate,q);S.fx={...S.fx,d:today()};
+  save();(function soft(){if(G||document.activeElement?.matches('main input'))return setTimeout(soft,1500);render()})();
+ }
+ fxShow();
+}
 /* Оплати Apple Pay */
 const PKEY='moi-hroshi-pay',STORE='moi-hroshi-oplaty'; // ключ доступу лежить окремо від записів, тому не потрапляє в резервну копію
 let ap=null,apErr='',apBusy=false,asked_=0,askAt=-1;
@@ -640,7 +682,7 @@ async function pull(){
     if(q.a>0){
      const cat=shopCat(q.shop),x={t:'ex',a:q.a,c:q.c,date,name:cat||catOf('Інше')?.n||S.cats.at(-1).n,note:q.shop,acc:hasAcc(ap.acc)?ap.acc:lastAcc('ex'),shop:q.shop||'Apple Pay'};
      if(!cat)x.q=1;
-     S.rec.push(x);fresh.push(x);
+     S.rec.push(stamp(x));fresh.push(x);
     }else{S.apq.push({id:c.id,date,shop:q.shop,raw:q.raw||''});fresh.push(null)}
    }
    if(fresh.length){
@@ -811,7 +853,7 @@ function eventView(){
  if(!e){tab='budget';return budget()}
  const max=conv(e.a,e.c,S.cur),x=evTotal(e),left=max-x,over=x>max*(1+1e-9),end=evOver(e);
  const start=e.from>today()?e.from:today(),n=Math.round((new Date(e.to)-new Date(start))/864e5)+1;
- const g={};S.rec.forEach(r=>{if(r.t=='ex'&&r.ev==e.id)g[r.name]=(g[r.name]||0)+conv(r.a,r.c,S.cur)});
+ const g={};S.rec.forEach(r=>{if(r.t=='ex'&&r.ev==e.id)g[r.name]=(g[r.name]||0)+cv(r)});
  const cats=Object.entries(g).sort((a,b)=>b[1]-a[1]);
  inEv=true;const list=days(r=>r.t=='ex'&&r.ev==e.id,'ex',none('Подія ще не почала витрачати гроші.'));inEv=false;
  return `${top_(`<button class="link" data-tab="${evFrom}">‹ Назад</button>`)}<div class="row"><h1>${esc(e.name)}</h1><button class="link" style="flex:none" data-form="ev" data-i="${i}">Редагувати</button></div><p style="color:var(--mute);margin:4px 2px 12px">${evDates(e)}${end?', завершено':''}</p>
@@ -835,7 +877,7 @@ function payments(){
  const left=l.filter(x=>!x[2]),sumLeft=total(left.map(x=>x[0]));
  return `<h2 id="pays">Регулярні платежі</h2>${l.length?`<div class="day" style="margin-top:0"><span>Оплачено ${l.length-left.length} з ${l.length}</span><b>${left.length?'Лишилось заплатити '+fmt(sumLeft):'Усе оплачено'}</b></div>`:''}<div class="group">${l.map(([p,i,r])=>{
   const late=!r&&due(p)<today();
-  return `<div class="pay"><button class="item" data-pay="${i}" aria-haspopup="dialog">${icon('ex',p.cat)}<span class="t">${esc(p.name)}<small>${r?fmt(conv(r.a,r.c,S.cur))+', '+dday(r.date).toLowerCase():`${fmt(conv(p.a,p.c,S.cur))}, <span class="${late?'neg':''}">${late?'термін був':'до'} ${dname(due(p)).slice(0,-5)}</span>`}</small></span></button>${r?'<span class="paid">✓ Оплачено</span>':`<button class="payb" data-paid="${i}" aria-label="Оплачено: ${esc(p.name)}">Оплачено</button>`}</div>`;
+  return `<div class="pay"><button class="item" data-pay="${i}" aria-haspopup="dialog">${icon('ex',p.cat)}<span class="t">${esc(p.name)}<small>${r?fmt(cv(r))+', '+dday(r.date).toLowerCase():`${fmt(conv(p.a,p.c,S.cur))}, <span class="${late?'neg':''}">${late?'термін був':'до'} ${dname(due(p)).slice(0,-5)}</span>`}</small></span></button>${r?'<span class="paid">✓ Оплачено</span>':`<button class="payb" data-paid="${i}" aria-label="Оплачено: ${esc(p.name)}">Оплачено</button>`}</div>`;
  }).join('')}${plus('pay','Додати платіж')}</div>`;
 }
 function payNow(i){
@@ -843,7 +885,7 @@ function payNow(i){
  if(!p||paidRec(p))return;
  hideToast();
  const r={t:'ex',a:p.a,c:p.c,date:ym==curYm()?today():due(p),name:p.cat,note:p.name,pid:p.id,pm:ym,acc:lastAcc('ex')};
- S.rec.push(r);done();
+ S.rec.push(stamp(r));done();
  removed=['add',r];toast(`${p.name}: оплачено`,'Скасувати');
 }
 
@@ -873,7 +915,7 @@ function compare(R){
  }).join('')}</div></div><div class="box cols" role="img" aria-label="Стовпчики: доходи ${fmt(bi)} і ${fmt(ai)}, витрати ${fmt(bx)} і ${fmt(ax)}">${pair('Доходи',ai,bi,'var(--in)')}${pair('Витрати',ax,bx,'var(--xp)')}</div>`;
 }
 function byCat(R){
- const g={};S.rec.forEach(r=>{if(r.t=='ex'&&inMonth(r))g[r.name]=(g[r.name]||0)+conv(r.a,r.c,S.cur)});
+ const g={};S.rec.forEach(r=>{if(r.t=='ex'&&inMonth(r))g[r.name]=(g[r.name]||0)+cv(r)});
  const l=Object.entries(g).sort((a,b)=>b[1]-a[1]),all=l.reduce((s,x)=>s+x[1],0);
  if(!l.length)return none(`За ${monthName().toLowerCase()} жодної витрати, гарний результат.`,addB('Додати витрату'));
  const seg=l.map(([c,v])=>[v,catCol(c),c]);
@@ -894,7 +936,7 @@ function byCat(R){
    Ліва й права сторони рівні: нестачу закриває «З попередніх грошей», надлишок - «Залишок» */
 let SK=[];
 function flowData(){
- const l=S.rec.filter(inMonth),by=t=>{const g={};l.forEach(r=>{if(r.t==t)g[r.name]=(g[r.name]||0)+conv(r.a,r.c,S.cur)});return Object.entries(g).sort((a,b)=>b[1]-a[1])};
+ const l=S.rec.filter(inMonth),by=t=>{const g={};l.forEach(r=>{if(r.t==t)g[r.name]=(g[r.name]||0)+cv(r)});return Object.entries(g).sort((a,b)=>b[1]-a[1])};
  const add=a=>a.reduce((s,x)=>s+x.v,0),inc=by('in').map(([n,v])=>({n,v,c:'var(--in)'})),ex=by('ex').map(([n,v])=>({n,v,c:catCol(n)}));
  const I=add(inc),E=add(ex),V=l.reduce((s,r)=>s+conv(r.sv||0,'USD',S.cur),0),T=Math.max(I,E+V),eps=T*1e-6;
  if(!T)return null;
@@ -935,7 +977,7 @@ function pickFlow(i){
 const LOC=['січні','лютому','березні','квітні','травні','червні','липні','серпні','вересні','жовтні','листопаді','грудні'];
 const low=m=>MONTHS[m.slice(5)-1].toLowerCase();
 function sumData(){
- const l=S.rec.filter(inMonth),ex=l.filter(r=>r.t=='ex'),inc=l.filter(r=>r.t=='in'),val=r=>conv(r.a,r.c,S.cur);
+ const l=S.rec.filter(inMonth),ex=l.filter(r=>r.t=='ex'),inc=l.filter(r=>r.t=='in'),val=r=>cv(r);
  const by=(a,k)=>{const g={};a.forEach(r=>g[r[k]]=(g[r[k]]||0)+val(r));return Object.entries(g).sort((x,y)=>y[1]-x[1])};
  const live=ym==curYm(),n=live?+today().slice(8):ym<curYm()?mlen(ym):0,passed=ex.filter(r=>+r.date.slice(8)<=n);
  const R=range(shift(ym,-1)),g=(t,r)=>sum(t,r.from,r.to);
@@ -978,7 +1020,7 @@ function summary(){
  <section class="hero"><b style="display:block;margin-bottom:10px">${sumTitle(D)}</b>${trio(D)}</section>
  <div class="tiles">${keep}${tile(M(D.sv),'відкладено на ціль')}${D.n&&D.ex?tile(M(D.avg),'витрат у середньому на день'):''}${D.n?tile(`${D.free} з ${D.n}`,'днів без витрат'):''}</div>
  </div><div>${D.ex?`<h2>Найбільші категорії</h2><div class="group">${D.cats.slice(0,3).map(([c,v])=>`<button class="item" data-ct="${esc(c)}">${icon('ex',c)}<span class="t">${esc(c)}<small>${share(v)}</small></span><b class="neg">${M(v)}</b></button>`).join('')}</div>`:''}
- <h2>Рекорди місяця</h2><div class="group">${D.big?fact(icon('ex',D.big.name),'Найбільша витрата',`${esc(D.big.name)}${D.big.note?', '+esc(D.big.note):''}, ${dday(D.big.date)}`,M(conv(D.big.a,D.big.c,S.cur)),'neg'):''}${D.exDay?fact(`<span class="ic">${svg('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4')}</span>`,'День найбільших витрат',dday(D.exDay[0]),M(D.exDay[1]),'neg'):''}${D.inDay?fact(`<span class="ic in">${svg('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4')}</span>`,'День найбільшого заробітку',dday(D.inDay[0]),'+'+M(D.inDay[1]),'pos'):''}</div>
+ <h2>Рекорди місяця</h2><div class="group">${D.big?fact(icon('ex',D.big.name),'Найбільша витрата',`${esc(D.big.name)}${D.big.note?', '+esc(D.big.note):''}, ${dday(D.big.date)}`,M(cv(D.big)),'neg'):''}${D.exDay?fact(`<span class="ic">${svg('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4')}</span>`,'День найбільших витрат',dday(D.exDay[0]),M(D.exDay[1]),'neg'):''}${D.inDay?fact(`<span class="ic in">${svg('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4')}</span>`,'День найбільшого заробітку',dday(D.inDay[0]),'+'+M(D.inDay[1]),'pos'):''}</div>
  <h2>Проти минулого місяця</h2>${D.R.has?`<div class="box">${diff('Зароблено',ni,wi,1)}${diff('Витрачено',nx,wx,-1)}${diff('Залишок',ni-nx,wi-wx,1)}</div><p style="color:var(--mute);font-size:.88rem;margin:8px 4px">${D.live?`Порівнюю однакові дні: ${D.R.A.text} і ${B.text} ${B.m.slice(0,4)}.`:`Порівняння з: ${mname(B.m).toLowerCase()}.`}</p>`:`<div class="empty">${mname(B.m)}: ${D.live?'за ці дні ':''}записів немає, тому немає з чим порівняти.</div>`}</div></div>`;
 }
 // Перші 10 днів нового місяця, доки картку не закрили
@@ -1005,7 +1047,7 @@ function jobView(){
 /* Теплова карта. Межа шкали - не більше 2,5 звичайного дня (медіани), тому один
    великий платіж отримує найтемніший колір, а решта днів лишаються розрізненими */
 function heatLevels(t){
- const g={};S.rec.forEach(r=>{if(r.t==t&&inMonth(r))g[r.date]=(g[r.date]||0)+conv(r.a,r.c,S.cur)});
+ const g={};S.rec.forEach(r=>{if(r.t==t&&inMonth(r))g[r.date]=(g[r.date]||0)+cv(r)});
  const v=Object.values(g).sort((a,b)=>a-b),n=v.length;
  if(!n)return {g,level:()=>0};
  const top=Math.min(v[n-1],v[(n-1)>>1]*2.5),same=v[n-1]<=v[0]*1.05;
@@ -1306,7 +1348,7 @@ function openMenu(i){
 function openSettings(){
  const nav_=(go,t,sub)=>`<button class="menu row" style="display:flex" data-go="${go}"><span>${t}</span><small>${sub} ›</small></button>`;
  const bg=S.theme=='light'||S.theme=='dark'?S.theme:'auto';
- open_('Налаштування',`<h2 id="bgt" style="margin:12px 0 8px">Фон</h2><div class="seg" role="group" aria-labelledby="bgt">${[['auto','Як у системі'],['light','Світлий'],['dark','Темний']].map(([k,n])=>`<button data-bgset="${k}" aria-pressed="${bg==k}">${n}</button>`).join('')}</div><div class="group" style="margin-top:16px">${nav_('accounts','Рахунки',S.acc.length)}${nav_('cats','Категорії',S.cats.length)}<button class="menu row" style="display:flex" data-ap="open"><span>Оплати Apple Pay</span><small>${ap?apErr?'Потрібна увага':'Під’єднано':'Не під’єднано'} ›</small></button></div><h2 style="margin:20px 0 8px">Курси валют</h2><p>Впиши, скільки крон коштує одиниця валюти.</p><div class="box">${['USD','EUR','UAH'].map(c=>`<label class="rate"><span>1 ${c} =</span><input id="r${c}" type="text" inputmode="decimal" autocomplete="off" value="${esc(comma(S.rate[c]))}"><span>CZK</span></label>`).join('')}</div><p>Зміни зберігаються одразу. Усі суми перераховуються за цими курсами.</p><h2 style="margin:20px 0 8px">Резервна копія</h2><div class="group"><button class="menu" data-do="bksave">Зберегти копію</button><button class="menu" data-do="bktext">Скопіювати копію текстом</button><button class="menu" data-do="bkopen">Відновити з копії</button></div><p id="msg" role="status">${bkLine()}</p>`);
+ open_('Налаштування',`<h2 id="bgt" style="margin:12px 0 8px">Фон</h2><div class="seg" role="group" aria-labelledby="bgt">${[['auto','Як у системі'],['light','Світлий'],['dark','Темний']].map(([k,n])=>`<button data-bgset="${k}" aria-pressed="${bg==k}">${n}</button>`).join('')}</div><div class="group" style="margin-top:16px">${nav_('accounts','Рахунки',S.acc.length)}${nav_('cats','Категорії',S.cats.length)}<button class="menu row" style="display:flex" data-ap="open"><span>Оплати Apple Pay</span><small>${ap?apErr?'Потрібна увага':'Під’єднано':'Не під’єднано'} ›</small></button></div><h2 style="margin:20px 0 8px">Курси валют</h2><label class="check" style="margin:0"><input id="fxauto" type="checkbox" ${S.fx.off?'':'checked'}>Оновлювати автоматично</label><p id="fxs" role="status">${fxLine()}</p><div class="box">${['USD','EUR','UAH'].map(c=>`<label class="rate"><span>1 ${c} =</span><input id="r${c}" type="text" inputmode="decimal" autocomplete="off" value="${esc(comma(S.rate[c]))}" ${S.fx.off?'':'disabled'}><span>CZK</span></label>`).join('')}</div><p>Записи в іншій валюті запам’ятовують курс свого дня, тому минулі місяці не змінюються. <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener" style="color:inherit">Rates By Exchange Rate API</a></p><h2 style="margin:20px 0 8px">Резервна копія</h2><div class="group"><button class="menu" data-do="bksave">Зберегти копію</button><button class="menu" data-do="bktext">Скопіювати копію текстом</button><button class="menu" data-do="bkopen">Відновити з копії</button></div><p id="msg" role="status">${bkLine()}</p>`);
 }
 
 /* Резервна копія */
@@ -1359,7 +1401,7 @@ function unpack(text){
  const bad=d.rec.findIndex(r=>!(obj(r)&&['in','ex','sv','tr'].includes(r.t)&&pos(r.a)&&cur(r.c)&&date(r.date)&&(r.t=='tr'?str(r.acc)&&str(r.to)&&r.acc!=r.to:r.t=='sv'||str(r.name))&&opt(r.acc,str)&&opt(r.ev,str)&&opt(r.h,num)&&opt(r.sv,num)&&opt(r.note,str)&&opt(r.pid,str)&&opt(r.pm,mon)));
  if(bad>=0)return `Копія пошкоджена: помилка в записі №${bad+1}.`;
  const ids=new Set((Array.isArray(d.pay)?d.pay:[]).map(p=>p?.id));
- const ok=opt(d.jobs,j=>Array.isArray(j)&&j.every(str))&&opt(d.rate,r=>obj(r)&&['CZK','USD','EUR','UAH'].every(c=>pos(r[c])))&&opt(d.cur,cur)&&opt(d.goal,n=>num(n)&&n>=0)&&opt(d.end,x=>x===''||date(x))&&opt(d.pct,n=>num(n)&&n>=0&&n<=100)&&opt(d.gname,str)&&opt(d.bk,date)&&opt(d.heat,str)&&opt(d.theme,str)&&opt(d.last,obj)&&opt(d.acc,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&num(x.start)&&cur(x.c)&&opt(x.ic,str)))&&opt(d.ev,l=>Array.isArray(l)&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&pos(x.a)&&cur(x.c)&&date(x.from)&&date(x.to)&&x.from<=x.to))&&opt(d.cats,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.n)).size==l.length&&l.every(x=>obj(x)&&str(x.n)&&x.n&&opt(x.i,str)&&Number.isInteger(x.c)&&x.c>=0&&x.c<KN&&opt(x.e,e=>str(e)&&e.length<21)))&&opt(d.mb,l=>Array.isArray(l)&&l.every(x=>obj(x)&&mon(x.from)&&num(x.a)&&x.a>=0&&cur(x.c)))&&opt(d.hide,x=>typeof x=='boolean')&&opt(d.won,num)&&opt(d.shops,x=>obj(x)&&Object.values(x).every(str))&&opt(d.apd,l=>Array.isArray(l)&&l.every(num))&&opt(d.apq,l=>Array.isArray(l)&&l.every(x=>obj(x)&&num(x.id)&&date(x.date)&&str(x.shop)&&str(x.raw)))&&d.rec.every(r=>opt(r.shop,str))&&d.rec.every(r=>r.t!='tr'||[r.acc,r.to].every(id=>d.acc?.some(x=>x.id==id)))&&opt(d.sumOff,mon)&&opt(d.lim,l=>obj(l)&&Object.values(l).every(x=>obj(x)&&pos(x.a)&&cur(x.c)))&&opt(d.pay,l=>Array.isArray(l)&&ids.size==l.length&&l.every(p=>obj(p)&&str(p.id)&&str(p.name)&&pos(p.a)&&cur(p.c)&&str(p.cat)&&Number.isInteger(p.day)&&p.day>0&&p.day<32&&mon(p.from)));
+ const ok=opt(d.jobs,j=>Array.isArray(j)&&j.every(str))&&opt(d.rate,r=>obj(r)&&['CZK','USD','EUR','UAH'].every(c=>pos(r[c])))&&opt(d.cur,cur)&&opt(d.goal,n=>num(n)&&n>=0)&&opt(d.end,x=>x===''||date(x))&&opt(d.pct,n=>num(n)&&n>=0&&n<=100)&&opt(d.gname,str)&&opt(d.bk,date)&&opt(d.heat,str)&&opt(d.theme,str)&&opt(d.last,obj)&&opt(d.acc,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&num(x.start)&&cur(x.c)&&opt(x.ic,str)))&&opt(d.ev,l=>Array.isArray(l)&&new Set(l.map(x=>x?.id)).size==l.length&&l.every(x=>obj(x)&&str(x.id)&&str(x.name)&&pos(x.a)&&cur(x.c)&&date(x.from)&&date(x.to)&&x.from<=x.to))&&opt(d.cats,l=>Array.isArray(l)&&l.length>0&&new Set(l.map(x=>x?.n)).size==l.length&&l.every(x=>obj(x)&&str(x.n)&&x.n&&opt(x.i,str)&&Number.isInteger(x.c)&&x.c>=0&&x.c<KN&&opt(x.e,e=>str(e)&&e.length<21)))&&opt(d.mb,l=>Array.isArray(l)&&l.every(x=>obj(x)&&mon(x.from)&&num(x.a)&&x.a>=0&&cur(x.c)))&&opt(d.hide,x=>typeof x=='boolean')&&opt(d.won,num)&&opt(d.shops,x=>obj(x)&&Object.values(x).every(str))&&opt(d.apd,l=>Array.isArray(l)&&l.every(num))&&opt(d.apq,l=>Array.isArray(l)&&l.every(x=>obj(x)&&num(x.id)&&date(x.date)&&str(x.shop)&&str(x.raw)))&&opt(d.fx,x=>obj(x)&&opt(x.d,date))&&d.rec.every(r=>opt(r.shop,str)&&opt(r.rt,pos))&&d.rec.every(r=>r.t!='tr'||[r.acc,r.to].every(id=>d.acc?.some(x=>x.id==id)))&&opt(d.sumOff,mon)&&opt(d.lim,l=>obj(l)&&Object.values(l).every(x=>obj(x)&&pos(x.a)&&cur(x.c)))&&opt(d.pay,l=>Array.isArray(l)&&ids.size==l.length&&l.every(p=>obj(p)&&str(p.id)&&str(p.name)&&pos(p.a)&&cur(p.c)&&str(p.cat)&&Number.isInteger(p.day)&&p.day>0&&p.day<32&&mon(p.from)));
  if(!ok)return 'Копія пошкоджена: налаштування, ліміти або платежі записані з помилкою.';
  const data={cur:'CZK',goal:0,end:'',pct:0,...d,rate:d.rate?{CZK:1,USD:d.rate.USD,EUR:d.rate.EUR,UAH:d.rate.UAH}:S.rate};
  migrate(data);
@@ -1448,6 +1490,7 @@ function add(){
  if(old?.pid){r.pid=old.pid;r.pm=old.pm}
  if(old?.shop){r.shop=old.shop;if(r.name!=old.name||old.q)learn(old.shop,r.name)}
  if(!old&&form=='ex'&&asked_){const x=S.apq.find(q=>q.id==asked_);if(x){if(x.shop){r.shop=x.shop;learn(x.shop,r.name)}S.apq=S.apq.filter(q=>q!=x)}asked_=0}
+ stamp(r,old);
  if(old)S.rec[editing]=r;else S.rec.push(r);
  hideToast();
  ym=date.slice(0,7);if(day)day=date;
@@ -1577,6 +1620,7 @@ document.addEventListener('change',ev=>{
   return;
  }
  if(/^q(t|cat|acc|p)$/.test(id)){Q[id.slice(1)]=value;$('qdates').hidden=Q.p!='c';$('sres').innerHTML=found();return}
+ if(id=='fxauto'){S.fx.off=!ev.target.checked;if(S.fx.off)delete S.fx.d;save();fxShow();return pullFx(true)}
  if(id=='apacc'){ap.acc=value;try{localStorage.setItem(PKEY,JSON.stringify(ap))}catch(e){}return}
  if(id=='cmp'){cmp=value;return render()}
  if(id=='cur')S.cur=value;
@@ -1674,8 +1718,9 @@ document.addEventListener('keydown',ev=>{
 document.addEventListener('focusout',ev=>{if(ev.target.id=='scrub')unread()});
 document.addEventListener('touchstart',()=>{},{passive:true}); // щоб на iPhone працював стан :active
 render();
-pull();setInterval(pull,20000);
-for(const e of ['visibilitychange','pageshow','online','focus'])(e=='visibilitychange'?document:window).addEventListener(e,()=>pull());
+const fresh_=()=>{pull();pullFx()};
+fresh_();setInterval(fresh_,20000);
+for(const e of ['visibilitychange','pageshow','online','focus'])(e=='visibilitychange'?document:window).addEventListener(e,fresh_);
 // Робота без інтернету і прохання до системи не прибирати дані
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
